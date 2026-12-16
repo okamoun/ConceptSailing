@@ -50,7 +50,7 @@ jest.mock('../app/marinas-data', () => ({
 jest.mock('../app/admin/AdminAuthContext', () => ({
   useAdminAuth: () => ({
     authed: true,
-    currentUser: { username: 'admin' },
+    currentUser: { email: 'admin@example.com', name: 'admin', pages: ['/admin'] },
     allowedPages: ['/admin'],
     isSuperAdmin: true,
     login: jest.fn(),

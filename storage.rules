@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Firebase Storage rules for ConceptSailing. Staff = verified email with a
+// Firestore document at staff/{lower-case email} (see firestore.rules).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && firestore.exists(/databases/(default)/documents/staff/$(request.auth.token.email.lower()));
+    }
+    function isDocumentUpload() {
+      return request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+    }
+
+    // Passport scans uploaded from the client space. The path contains the
+    // secret client token; listing is staff-only.
+    match /clientPreparations/{token}/passport/{file} {
+      allow get: if true;
+      allow create, update: if isDocumentUpload();
+      allow list, delete: if isStaff();
+    }
+
+    // Documents attached to a booking from the admin area.
+    match /bookingDocuments/{allPaths=**} {
+      allow read, write: if isStaff();
+    }
+
+    // Everything else: staff only.
+    match /{allPaths=**} {
+      allow read, write: if isStaff();
+    }
+  }
+}
