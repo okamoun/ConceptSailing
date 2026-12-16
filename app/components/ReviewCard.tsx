@@ -1,16 +1,15 @@
 import StarRating from './StarRating';
-import type { Review } from '../../lib/reviews';
+import type { PublicReview } from '../../lib/publicData';
 
 interface ReviewCardProps {
-  review: Review;
+  review: PublicReview;
   compact?: boolean;
 }
 
 export default function ReviewCard({ review, compact = false }: ReviewCardProps) {
-  const date = review.confirmedAt?.toDate?.()?.toLocaleDateString('en-GB', {
-    month: 'short',
-    year: 'numeric',
-  }) ?? '';
+  const date = review.confirmedAt
+    ? new Date(review.confirmedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+    : '';
 
   return (
     <div className="bg-white/15 backdrop-blur-sm border border-white/25 rounded-xl p-5 flex flex-col gap-3">

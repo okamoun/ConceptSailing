@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from 'react';
 import { useBlueOneMode } from './contexts/BlueOneContext';
 import { LocalBusinessStructuredData, TouristTripStructuredData } from './components/StructuredData';
-import { getConfirmedReviews } from '../lib/reviews';
-import type { Review } from '../lib/reviews';
+import { fetchConfirmedReviews } from '../lib/publicApi';
+import type { PublicReview } from '../lib/publicData';
 import ReviewCard from './components/ReviewCard';
 import VideoEmbed from './components/VideoEmbed';
 import { CONTACT } from './config/contact';
@@ -44,7 +44,7 @@ const FEATURES = [
 
 export default function HomeClient() {
   const { resetTheme } = useBlueOneMode();
-  const [topReviews, setTopReviews] = useState<Review[]>([]);
+  const [topReviews, setTopReviews] = useState<PublicReview[]>([]);
 
   useEffect(() => {
     // Reset theme when entering through main entry point
@@ -52,7 +52,7 @@ export default function HomeClient() {
   }, [resetTheme]);
 
   useEffect(() => {
-    getConfirmedReviews()
+    fetchConfirmedReviews()
       .then(reviews => setTopReviews(reviews.slice(0, 3)))
       .catch(() => {});
   }, []);

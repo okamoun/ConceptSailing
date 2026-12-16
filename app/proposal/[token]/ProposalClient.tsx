@@ -3,17 +3,13 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import {
-  getCharterByProposalToken,
-  markCharterProposalViewed,
-  addCharterProposalComment,
-  approveCharterProposal,
-  rejectCharterProposal,
   calcTotals,
   proposalRef,
-  type Charter,
   type ProposalStatus,
   type ProposalComment,
 } from '../../../lib/availability';
+import { fetchProposal, sendProposalAction } from '../../../lib/publicApi';
+import type { ProposalView } from '../../../lib/publicData';
 import { getMarinaById } from '../../marinas-data';
 import { CONTACT } from '../../config/contact';
 
@@ -39,7 +35,7 @@ function nightCount(start: string, end: string) {
 interface Props { token: string }
 
 export default function ProposalClient({ token }: Props) {
-  const [charter, setCharter] = useState<Charter | null>(null);
+  const [charter, setCharter] = useState<ProposalView | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -53,13 +49,13 @@ export default function ProposalClient({ token }: Props) {
   const [confirmAction, setConfirmAction] = useState<'approve' | 'reject' | null>(null);
 
   useEffect(() => {
-    getCharterByProposalToken(token)
+    fetchProposal(token)
       .then(async c => {
         if (!c || !c.proposal) { setNotFound(true); return; }
         setCharter(c);
         setLocalComments(c.proposal.comments ?? []);
         if (c.proposal.status === 'sent') {
-          await markCharterProposalViewed(c.id);
+          await sendProposalAction(token, { action: 'view' }).catch(() => {});
           setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal!, status: 'viewed' } } : prev);
         }
       })
@@ -72,12 +68,12 @@ export default function ProposalClient({ token }: Props) {
     if (!charter || !commentName.trim() || !commentText.trim()) return;
     setSubmittingComment(true);
     try {
-      await addCharterProposalComment(
-        charter.id,
-        { author: commentName.trim(), text: commentText.trim(), isAdmin: false },
-        charter.proposal!.status
-      );
-      const newComment: ProposalComment = {
+      const result = await sendProposalAction(token, {
+        action: 'comment',
+        author: commentName.trim(),
+        text: commentText.trim(),
+      });
+      const newComment: ProposalComment = result.comment ?? {
         id: Date.now().toString(),
         author: commentName.trim(),
         text: commentText.trim(),
@@ -85,9 +81,11 @@ export default function ProposalClient({ token }: Props) {
         isAdmin: false,
       };
       setLocalComments(prev => [...prev, newComment]);
-      setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal!, status: 'commented' } } : prev);
+      setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal, status: result.status } } : prev);
       setCommentText('');
       setCommentSent(true);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not send your comment. Please try again.');
     } finally {
       setSubmittingComment(false);
     }
@@ -96,19 +94,29 @@ export default function ProposalClient({ token }: Props) {
   async function handleApprove() {
     if (!charter) return;
     setActioning('approving');
-    await approveCharterProposal(charter.id);
-    setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal!, status: 'approved' } } : prev);
-    setActioning(null);
-    setConfirmAction(null);
+    try {
+      await sendProposalAction(token, { action: 'approve' });
+      setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal, status: 'approved' } } : prev);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not save. Please try again.');
+    } finally {
+      setActioning(null);
+      setConfirmAction(null);
+    }
   }
 
   async function handleReject() {
     if (!charter) return;
     setActioning('rejecting');
-    await rejectCharterProposal(charter.id);
-    setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal!, status: 'rejected' } } : prev);
-    setActioning(null);
-    setConfirmAction(null);
+    try {
+      await sendProposalAction(token, { action: 'reject' });
+      setCharter(prev => prev ? { ...prev, proposal: { ...prev.proposal, status: 'rejected' } } : prev);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not save. Please try again.');
+    } finally {
+      setActioning(null);
+      setConfirmAction(null);
+    }
   }
 
   if (loading) {

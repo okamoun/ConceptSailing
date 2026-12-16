@@ -4,14 +4,15 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MiniCalendar from '../components/MiniCalendar';
 import PageHero from '../components/PageHero';
-import { getAllCharters, type Charter } from '../../lib/availability';
+import { fetchBusyPeriods } from '../../lib/publicApi';
+import type { BusyPeriod } from '../../lib/publicData';
 
 function addMonths(date: Date, n: number): Date {
   return new Date(date.getFullYear(), date.getMonth() + n, 1);
 }
 
 export default function AvailabilityClient() {
-  const [entries, setEntries] = useState<Charter[]>([]);
+  const [entries, setEntries] = useState<BusyPeriod[]>([]);
   const [startMonth, setStartMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -20,7 +21,7 @@ export default function AvailabilityClient() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    getAllCharters()
+    fetchBusyPeriods()
       .then(setEntries)
       .catch(() => setError('Could not load availability. Please try again later.'))
       .finally(() => setLoading(false));

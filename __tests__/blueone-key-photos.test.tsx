@@ -8,7 +8,7 @@ jest.mock('../app/contexts/BlueOneContext', () => ({
 jest.mock('../app/components/BlueOneGallerySlideshow', () => ({ __esModule: true, default: () => null }))
 jest.mock('../app/components/MiniCalendar', () => ({ __esModule: true, default: () => null }))
 jest.mock('../app/components/VideoEmbed', () => ({ __esModule: true, default: () => null }))
-jest.mock('../lib/availability', () => ({ getAllCharters: jest.fn().mockResolvedValue([]) }))
+jest.mock('../lib/publicApi', () => ({ fetchBusyPeriods: jest.fn().mockResolvedValue([]) }))
 jest.mock('../lib/photos', () => ({ getAllPhotoMeta: jest.fn() }))
 
 import BlueOneClient from '../app/blueone/BlueOneClient'

@@ -38,12 +38,15 @@ const mockGetCharter = jest.fn();
 const mockSaveItinerary = jest.fn().mockResolvedValue(undefined);
 const mockAddItineraryMessage = jest.fn().mockResolvedValue(undefined);
 
+jest.mock('../lib/publicApi', () => ({
+  fetchClientSpaceCharter: (...args: unknown[]) => mockGetCharter(...args),
+}));
+
 jest.mock('../lib/clientSpace', () => {
   const actual = jest.requireActual('../lib/clientSpace');
   return {
     ...actual,
     getClientPreparation: (...a: unknown[]) => mockGetPrep(...a),
-    getCharterByClientSpaceToken: (...a: unknown[]) => mockGetCharter(...a),
     saveItinerary: (...a: unknown[]) => mockSaveItinerary(...a),
     addItineraryMessage: (...a: unknown[]) => mockAddItineraryMessage(...a),
   };

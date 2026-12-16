@@ -10,8 +10,8 @@ jest.mock('../app/contexts/BlueOneContext', () => ({
   }),
 }))
 
-jest.mock('../lib/reviews', () => ({
-  getConfirmedReviews: jest.fn().mockResolvedValue([]),
+jest.mock('../lib/publicApi', () => ({
+  fetchConfirmedReviews: jest.fn().mockResolvedValue([]),
 }))
 
 jest.mock('../app/components/StructuredData', () => ({
@@ -149,8 +149,8 @@ describe('HomeClient — Reviews Section', () => {
   })
 
   test('renders reviews section heading and sub-label when reviews exist', async () => {
-    const { getConfirmedReviews } = require('../lib/reviews')
-    getConfirmedReviews.mockResolvedValueOnce([
+    const { fetchConfirmedReviews } = require('../lib/publicApi')
+    fetchConfirmedReviews.mockResolvedValueOnce([
       { id: '1', name: 'Alice', title: 'Fantastic!', description: 'Amazing trip', rating: 5 },
       { id: '2', name: 'Bob', title: 'Loved it', description: 'Will return', rating: 5 },
       { id: '3', name: 'Carol', title: 'Perfect', description: 'Best vacation', rating: 5 },
@@ -163,8 +163,8 @@ describe('HomeClient — Reviews Section', () => {
   })
 
   test('renders Testimonials label in reviews section', async () => {
-    const { getConfirmedReviews } = require('../lib/reviews')
-    getConfirmedReviews.mockResolvedValueOnce([
+    const { fetchConfirmedReviews } = require('../lib/publicApi')
+    fetchConfirmedReviews.mockResolvedValueOnce([
       { id: '1', name: 'Alice', title: 'Fantastic!', description: 'Amazing trip', rating: 5 },
     ])
     render(<HomeClient />)
@@ -174,8 +174,8 @@ describe('HomeClient — Reviews Section', () => {
   })
 
   test('renders See All Reviews link pointing to /reviews', async () => {
-    const { getConfirmedReviews } = require('../lib/reviews')
-    getConfirmedReviews.mockResolvedValueOnce([
+    const { fetchConfirmedReviews } = require('../lib/publicApi')
+    fetchConfirmedReviews.mockResolvedValueOnce([
       { id: '1', name: 'Alice', title: 'Fantastic!', description: 'Great', rating: 5 },
     ])
     render(<HomeClient />)
@@ -186,8 +186,8 @@ describe('HomeClient — Reviews Section', () => {
   })
 
   test('renders at most 3 review cards', async () => {
-    const { getConfirmedReviews } = require('../lib/reviews')
-    getConfirmedReviews.mockResolvedValueOnce([
+    const { fetchConfirmedReviews } = require('../lib/publicApi')
+    fetchConfirmedReviews.mockResolvedValueOnce([
       { id: '1', name: 'A', title: 'T1', description: 'D1', rating: 5 },
       { id: '2', name: 'B', title: 'T2', description: 'D2', rating: 4 },
       { id: '3', name: 'C', title: 'T3', description: 'D3', rating: 5 },

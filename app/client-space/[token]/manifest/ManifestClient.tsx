@@ -4,13 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import {
   getClientPreparation,
-  getCharterByClientSpaceToken,
   buildCrewManifest,
   type ClientPreparation,
   type ManifestPeriod,
   type ManifestGuest,
 } from '../../../../lib/clientSpace';
-import type { Charter } from '../../../../lib/availability';
+import type { ClientSpaceCharter as Charter } from '../../../../lib/publicData';
+import { fetchClientSpaceCharter } from '../../../../lib/publicApi';
 import { downloadCrewManifestXlsx } from '../../../../lib/crewManifestExport';
 import { getMarinaById } from '../../../marinas-data';
 import { CONTACT } from '../../../config/contact';
@@ -261,7 +261,7 @@ export default function ManifestClient({ token }: Props) {
 
   useEffect(() => {
     Promise.all([
-      getCharterByClientSpaceToken(token),
+      fetchClientSpaceCharter(token),
       getClientPreparation(token),
     ])
       .then(([c, p]) => {

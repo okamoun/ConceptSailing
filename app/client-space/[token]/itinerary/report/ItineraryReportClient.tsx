@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import {
   getClientPreparation,
-  getCharterByClientSpaceToken,
   type ClientPreparation,
   type ClientItineraryStop,
 } from '../../../../../lib/clientSpace';
-import type { Charter } from '../../../../../lib/availability';
+import type { ClientSpaceCharter as Charter } from '../../../../../lib/publicData';
+import { fetchClientSpaceCharter } from '../../../../../lib/publicApi';
 import { formatNavTime } from '../../../../marinas-data';
 import { featureIconMap } from '../../../../feature-icons';
 import { CONTACT } from '../../../../config/contact';
@@ -70,7 +70,7 @@ export default function ItineraryReportClient({ token }: Props) {
   const [weather, setWeather] = useState<Record<string, DayWeather>>({});
 
   useEffect(() => {
-    Promise.all([getCharterByClientSpaceToken(token), getClientPreparation(token)])
+    Promise.all([fetchClientSpaceCharter(token), getClientPreparation(token)])
       .then(([c, p]) => {
         if (!c || !p) { setNotFound(true); return; }
         setCharter(c);

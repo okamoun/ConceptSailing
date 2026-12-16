@@ -66,6 +66,11 @@ NEXT_PUBLIC_EMAILJS_BUSINESS_TEMPLATE_ID=
 NEXT_PUBLIC_EMAILJS_CLIENT_TEMPLATE_ID=
 NEXT_PUBLIC_EMAILJS_SIMPLE_TEMPLATE_ID=   # body-only template for the AI-phrased info-request confirmation
 
+# Firebase Admin SDK (server-side only — no NEXT_PUBLIC_ prefix). Used by the
+# public API routes in app/api/** to read bookings and reviews on the server.
+# The service-account JSON key, raw or base64-encoded. See docs/ADMIN_AUTH.md.
+FIREBASE_SERVICE_ACCOUNT_KEY=
+
 # OpenAI (server-side only — no NEXT_PUBLIC_ prefix)
 OPENAI_API_KEY=
 
@@ -82,6 +87,19 @@ NEXT_PUBLIC_FIREBASE_EMULATORS=
 ```
 
 Admin sign-in is Firebase Authentication (Google or email link) plus a `staff/{email}` record; access is enforced by `firestore.rules` and `storage.rules`. There is no admin password variable. See `docs/ADMIN_AUTH.md`.
+
+**Public pages never read bookings or reviews from the browser.** The `availability` and `reviews` collections are staff-only in `firestore.rules`. Public pages call API routes that read with the Admin SDK (`lib/firebaseAdmin.ts`, server-only) and return only what the page shows (`lib/publicData.ts` holds those projections and the input validation; `lib/publicApi.ts` the browser-side `fetch` helpers):
+
+| Route | Used by |
+|---|---|
+| `GET /api/availability` | calendars on `/availability`, `/booking`, `/blueone` (taken dates only) |
+| `POST /api/booking-request` | `/booking` form (always saved as `web_request`) |
+| `GET/POST /api/proposal/[token]` | `/proposal/[token]` (view, comment, approve, reject) |
+| `GET /api/client-space/[token]/charter` | `/client-space/[token]/*` |
+| `GET /api/reviews` | home page and `/reviews` (confirmed reviews, no email/token) |
+| `GET/POST/PUT/DELETE /api/reviews/manage/[token]` | `/reviews/manage` links (confirm, edit, delete) |
+
+Never import `lib/firebaseAdmin.ts` from a `'use client'` file, and never add a browser read of `availability` or `reviews` to a public page: add or extend a route instead.
 
 ---
 
@@ -135,6 +153,9 @@ ConceptSailing/
 │   └── sitemap.ts
 ├── lib/                        # Shared business logic
 │   ├── firebase.ts             # Firebase SDK init (db, storage exports)
+│   ├── firebaseAdmin.ts        # Server-only Admin SDK (API routes only)
+│   ├── publicData.ts           # What public pages may see/write (projections, validation)
+│   ├── publicApi.ts            # Browser fetch helpers for the public API routes
 │   ├── emailjs.ts              # sendBookingEmail(), sendContactEmail()
 │   ├── reviews.ts              # Firestore CRUD for reviews collection
 │   ├── submissions.ts          # Firestore CRUD for bookings + contacts collections
@@ -233,15 +254,15 @@ Managed by `lib/submissions.ts`. Fields: `id`, `type: 'contact'`, `name`, `email
 
 ### Booking Submission
 1. User fills `booking-client.tsx` form
-2. On submit: `saveBookingSubmission()` (`lib/submissions.ts`) writes to Firestore `bookings`
+2. On submit: `submitBookingRequest()` (`lib/publicApi.ts`) posts to `/api/booking-request`, which validates it and saves a `web_request` charter in `availability`
 3. `sendBookingEmail()` (`lib/emailjs.ts`) sends confirmation to both business and client via EmailJS
 4. User is redirected to `/booking-confirmation`
 
 ### Review Flow
-1. Admin invites customer → customer submits via `/reviews/manage?token=<token>`
-2. `createReview()` writes to Firestore with `status: 'pending'`
-3. Admin confirms at `/admin/reviews` → `confirmReview()` sets `status: 'confirmed'`
-4. Public `/reviews` page shows only confirmed reviews via `getConfirmedReviews()`
+1. Customer submits at `/reviews` → `createReview()` writes to Firestore with `status: 'pending'` and a secret `token`
+2. The customer is emailed confirm / edit / delete links to `/reviews/manage?token=<token>`, which call `/api/reviews/manage/[token]`
+3. Confirming sets `status: 'confirmed'`; editing sends it back to `pending`. Staff can reorder or delete at `/admin/reviews`
+4. The home page and `/reviews` show confirmed reviews via `fetchConfirmedReviews()` → `GET /api/reviews`
 
 ---
 
@@ -249,7 +270,7 @@ Managed by `lib/submissions.ts`. Fields: `id`, `type: 'contact'`, `name`, `email
 
 | Service | Purpose | Config |
 |---|---|---|
-| Firebase Firestore | Availability, reviews, bookings, contacts persistence | `lib/firebase.ts` + env vars |
+| Firebase Firestore | Availability, reviews, bookings, contacts persistence | `lib/firebase.ts` (browser), `lib/firebaseAdmin.ts` (API routes) + env vars |
 | EmailJS | Transactional emails for bookings and contact | `lib/emailjs.ts` + env vars |
 | OpenAI API | Dynamic image generation for adventures | `app/api/adventure-image/route.ts` |
 | AeroDataBox / aviationstack | Flight details lookup for travel-step flight numbers (AeroDataBox primary, aviationstack fallback) | `app/api/flight-info/route.ts` |

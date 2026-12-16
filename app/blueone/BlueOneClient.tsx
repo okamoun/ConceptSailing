@@ -9,7 +9,8 @@ import BlueOneGallerySlideshow from '../components/BlueOneGallerySlideshow';
 import VideoEmbed from '../components/VideoEmbed';
 import MiniCalendar from '../components/MiniCalendar';
 import { boats } from '../boats-data';
-import { getAllCharters, type Charter } from '../../lib/availability';
+import { fetchBusyPeriods } from '../../lib/publicApi';
+import type { BusyPeriod } from '../../lib/publicData';
 import { getAllPhotoMeta, type PhotoMeta } from '../../lib/photos';
 import { photoshootImages, type ImageCategory } from '../constants/boat-images';
 
@@ -72,7 +73,7 @@ export default function BlueOneClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [modalImage, setModalImage] = useState<string | null>(null);
   const { setIsBlueOneMode } = useBlueOneMode();
-  const [charters, setCharters] = useState<Charter[]>([]);
+  const [busyPeriods, setBusyPeriods] = useState<BusyPeriod[]>([]);
   const [availMonth, setAvailMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -101,7 +102,7 @@ export default function BlueOneClient() {
     if (blueOneBoat) setBoat(blueOneBoat);
     setIsLoading(false);
     setIsBlueOneMode(true);
-    getAllCharters().then(setCharters).catch(() => {});
+    fetchBusyPeriods().then(setBusyPeriods).catch(() => {});
     getAllPhotoMeta()
       .then((overrides: PhotoMeta[]) => {
         const keyOnes = overrides.filter(p => p.keyPhoto === true);
@@ -734,7 +735,7 @@ export default function BlueOneClient() {
                   →
                 </button>
               </div>
-              <MiniCalendar entries={charters} month={availMonth} variant="dark" />
+              <MiniCalendar entries={busyPeriods} month={availMonth} variant="dark" />
               <div className="flex flex-wrap gap-3 justify-center text-xs text-blue-200 pt-1 border-t border-white/10">
                 <span className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded bg-emerald-500/60 inline-block" /> Available

@@ -1,9 +1,10 @@
 'use client';
 
-import { type Charter, type CharterStatus, CHARTER_STATUS_PRIORITY, isPubliclyAvailable } from '../../lib/availability';
+import { isDateBusy, type BusyPeriod } from '../../lib/publicData';
 
 interface Props {
-  entries: Charter[];
+  /** Periods when the boat is taken (from /api/availability). */
+  entries: BusyPeriod[];
   month: Date;
   selectedDate?: string;
   rangeStart?: string;
@@ -14,18 +15,6 @@ interface Props {
 }
 
 const DAY_ABBR = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
-function topStatus(dateStr: string, entries: Charter[]): CharterStatus | null {
-  let best: CharterStatus | null = null;
-  let bestP = 0;
-  for (const e of entries) {
-    if (dateStr >= e.startDate && dateStr <= e.endDate) {
-      const p = CHARTER_STATUS_PRIORITY[e.status];
-      if (p > bestP) { best = e.status; bestP = p; }
-    }
-  }
-  return best;
-}
 
 export default function MiniCalendar({
   entries, month, selectedDate, rangeStart, rangeEnd, minDate, onDayClick, variant = 'dark',
@@ -56,13 +45,12 @@ export default function MiniCalendar({
         {Array.from({ length: daysInMonth }, (_, i) => {
           const day = i + 1;
           const dateStr = `${year}-${String(mon + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-          const status = topStatus(dateStr, entries);
           const isPast = dateStr < today;
           const isSelected = dateStr === selectedDate;
           const isRangeStart = dateStr === rangeStart;
           const isRangeEnd = dateStr === rangeEnd;
           const inRange = !!(rangeStart && rangeEnd && dateStr > rangeStart && dateStr < rangeEnd);
-          const available = !status || isPubliclyAvailable(status);
+          const available = !isDateBusy(dateStr, entries);
           const tooEarly = !!(minDate && dateStr < minDate);
           const clickable = !isPast && !tooEarly && !!onDayClick;
 

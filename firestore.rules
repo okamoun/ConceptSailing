@@ -6,10 +6,10 @@ rules_version = '2';
 // Staff access: a signed-in Firebase Auth user whose verified email has a
 // document at staff/{lower-case email}. See docs/ADMIN_AUTH.md.
 //
-// Known gap (phase 2): public pages still read the `availability` collection,
-// the `reviews` collection and client-space data directly from the browser,
-// so those reads stay open below. Moving them behind server routes will let
-// us restrict them to staff.
+// Public pages (calendar, booking form, proposal, client space, reviews) do
+// not read bookings or reviews from the browser: they call the API routes in
+// app/api/**, which use the Firebase Admin SDK (it bypasses these rules) and
+// return only what the page needs. See docs/ADMIN_AUTH.md.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -36,9 +36,6 @@ service cloud.firestore {
       return isSuperAdmin()
         || (isStaff() && page in get(staffPath()).data.get('pages', []));
     }
-    function changes() {
-      return request.resource.data.diff(resource.data).affectedKeys();
-    }
 
     // ── Staff (who may use the admin area) ───────────────────────────────
     match /staff/{email} {
@@ -54,34 +51,10 @@ service cloud.firestore {
 
     // ── Bookings / charters ──────────────────────────────────────────────
     match /availability/{charterId} {
-      // Phase 2: the public calendar, proposal page and client space still
-      // read charters directly. Restrict to isStaff() once they use server routes.
-      allow read: if true;
-
-      allow create: if isStaff() || (
-        // Web booking request from /booking
-        request.resource.data.status == 'web_request'
-        && request.resource.data.keys().hasOnly([
-             'status', 'startDate', 'endDate', 'name', 'email', 'phone', 'boat',
-             'passengers', 'embarkationPoint', 'deliveryPoint', 'redeliveryPoint',
-             'holidayDescription', 'selectedTheme', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.email is string
-        && request.resource.data.name.size() <= 200
-        && request.resource.data.get('holidayDescription', '').size() <= 5000
-      );
-
-      allow update: if isStaff() || (
-        // Client acting on a proposal they were sent: view, comment, approve, reject.
-        resource.data.get('proposal', null) != null
-        && changes().hasOnly(['proposal'])
-        && request.resource.data.proposal.diff(resource.data.proposal).affectedKeys()
-             .hasOnly(['status', 'viewedAt', 'comments'])
-        && request.resource.data.proposal.status in
-             ['sent', 'viewed', 'commented', 'approved', 'rejected']
-      );
-
-      allow delete: if isStaff();
+      // Bookings hold client names, emails and phones. Public pages go through
+      // /api/availability, /api/booking-request, /api/proposal/[token] and
+      // /api/client-space/[token]/charter instead.
+      allow read, write: if isStaff();
     }
 
     // ── Client preparation space (doc id is the secret client token) ──────
@@ -102,17 +75,19 @@ service cloud.firestore {
 
     // ── Reviews ──────────────────────────────────────────────────────────
     match /reviews/{reviewId} {
-      // Phase 2: the manage page finds a review by its token with a query,
-      // which needs list access. Restrict to confirmed reviews afterwards.
-      allow read: if true;
+      // Reviews hold the reviewer's email and the secret token of their manage
+      // links, so only staff read them here. The site lists confirmed reviews
+      // through /api/reviews, and reviewers confirm, edit or delete through
+      // /api/reviews/manage/[token].
+      allow read: if isStaff();
+      // New review from /reviews: always pending, never pre-ordered.
       allow create: if request.resource.data.status == 'pending'
-        && request.resource.data.get('order', 0) == 0;
-      allow update: if canUsePage('/admin/reviews') || (
-        // Reviewer editing their own review sends it back to moderation.
-        changes().hasOnly(['title', 'description', 'rating', 'photos', 'name', 'status', 'confirmedAt'])
-        && request.resource.data.status == 'pending'
-      );
-      allow delete: if canUsePage('/admin/reviews');
+        && request.resource.data.get('order', 0) == 0
+        && request.resource.data.get('confirmedAt', null) == null
+        && request.resource.data.keys().hasOnly([
+             'token', 'status', 'name', 'email', 'title', 'description', 'rating',
+             'photos', 'order', 'createdAt', 'confirmedAt']);
+      allow update, delete: if canUsePage('/admin/reviews');
     }
 
     // ── Contact form ─────────────────────────────────────────────────────

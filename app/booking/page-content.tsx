@@ -9,7 +9,8 @@ import { sendBookingEmail, BookingEmailData } from '../../lib/emailjs';
 import adventures from '../adventures-data';
 import { marinasByRegion, getMarinaById, DEFAULT_MARINA_ID } from '../marinas-data';
 import MiniCalendar from '../components/MiniCalendar';
-import { getAllCharters, createCharter, type Charter } from '../../lib/availability';
+import { fetchBusyPeriods, submitBookingRequest } from '../../lib/publicApi';
+import type { BookingRequest, BusyPeriod } from '../../lib/publicData';
 
 const MarinaMap = dynamic(() => import('../components/MarinaMap'), { ssr: false });
 
@@ -40,7 +41,7 @@ export default function BookingPageContent() {
   });
   const startCalRef = useRef<HTMLDivElement>(null);
   const endCalRef = useRef<HTMLDivElement>(null);
-  const [charters, setCharters] = useState<Charter[]>([]);
+  const [busyPeriods, setBusyPeriods] = useState<BusyPeriod[]>([]);
 
   // Passenger state
   const [passengers, setPassengers] = useState(2);
@@ -71,7 +72,7 @@ export default function BookingPageContent() {
   }, [searchParams]);
 
   useEffect(() => {
-    getAllCharters().then(setCharters).catch(() => {});
+    fetchBusyPeriods().then(setBusyPeriods).catch(() => {});
   }, []);
 
   // Close calendars on outside click
@@ -143,8 +144,7 @@ export default function BookingPageContent() {
       };
 
       // Always save to Firestore first, regardless of email outcome
-      const charterData: Parameters<typeof createCharter>[0] = {
-        status: 'web_request',
+      const charterData: BookingRequest = {
         startDate: selectedDate,
         endDate: endDate || selectedDate,
         name,
@@ -160,7 +160,7 @@ export default function BookingPageContent() {
       };
       if (holidayDescription) charterData.holidayDescription = holidayDescription;
       if (selectedTheme) charterData.selectedTheme = adventures.find(a => a.id === selectedTheme)?.name;
-      await createCharter(charterData);
+      await submitBookingRequest(charterData);
 
       // Send email notification (non-blocking — DB save already done)
       const emailResponse = await sendBookingEmail(bookingData);
@@ -282,7 +282,7 @@ export default function BookingPageContent() {
                       <div className="absolute top-full left-0 z-50 mt-1 bg-white border border-blue-200 rounded-xl shadow-2xl p-3 sm:p-4 w-full sm:w-80">
                         <CalNavRow onPrev={() => setCalMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))} onNext={() => setCalMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))} />
                         <MiniCalendar
-                          entries={charters}
+                          entries={busyPeriods}
                           month={calMonth}
                           selectedDate={selectedDate}
                           rangeStart={selectedDate}
@@ -325,7 +325,7 @@ export default function BookingPageContent() {
                       <div className="absolute top-full left-0 sm:left-auto sm:right-0 z-50 mt-1 bg-white border border-blue-200 rounded-xl shadow-2xl p-3 sm:p-4 w-full sm:w-80">
                         <CalNavRow onPrev={() => setCalMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))} onNext={() => setCalMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))} />
                         <MiniCalendar
-                          entries={charters}
+                          entries={busyPeriods}
                           month={calMonth}
                           selectedDate={endDate}
                           rangeStart={selectedDate}

@@ -4,7 +4,6 @@ import { useEffect, useState, useRef, useCallback, type ReactNode, type Ref } fr
 import Image from 'next/image';
 import {
   getClientPreparation,
-  getCharterByClientSpaceToken,
   saveCrew,
   saveTravel,
   saveActivities,
@@ -32,7 +31,8 @@ import {
   type SpecialRequests,
   type PrepSnapshot,
 } from '../../../lib/clientSpace';
-import type { Charter } from '../../../lib/availability';
+import type { ClientSpaceCharter as Charter } from '../../../lib/publicData';
+import { fetchClientSpaceCharter } from '../../../lib/publicApi';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../../lib/firebase';
 import { pdfFirstPageToJpeg } from '../../../lib/pdfToImage';
@@ -1955,7 +1955,7 @@ export default function ClientSpaceClient({ token }: Props) {
 
   useEffect(() => {
     Promise.all([
-      getCharterByClientSpaceToken(token),
+      fetchClientSpaceCharter(token),
       getClientPreparation(token),
     ])
       .then(([c, p]) => {

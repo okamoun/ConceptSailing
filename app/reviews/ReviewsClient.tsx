@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
-import { createReview, getConfirmedReviews } from '../../lib/reviews';
-import type { Review } from '../../lib/reviews';
+import { createReview } from '../../lib/reviews';
+import { fetchConfirmedReviews } from '../../lib/publicApi';
+import type { PublicReview } from '../../lib/publicData';
 import ReviewCard from '../components/ReviewCard';
 import StarRating from '../components/StarRating';
 import emailjs from '@emailjs/browser';
@@ -46,7 +47,7 @@ function resizeAndEncode(file: File): Promise<string> {
 }
 
 export default function ReviewsClient() {
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
@@ -64,7 +65,7 @@ export default function ReviewsClient() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    getConfirmedReviews()
+    fetchConfirmedReviews()
       .then(setReviews)
       .catch(() => setReviews([]))
       .finally(() => setLoading(false));

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   getClientPreparation,
-  getCharterByClientSpaceToken,
   saveItinerary,
   addItineraryMessage,
   makeItineraryStops,
@@ -14,7 +13,8 @@ import {
   type ClientItineraryStop,
   type ItineraryChatMessage,
 } from '../../../../lib/clientSpace';
-import type { Charter } from '../../../../lib/availability';
+import type { ClientSpaceCharter as Charter } from '../../../../lib/publicData';
+import { fetchClientSpaceCharter } from '../../../../lib/publicApi';
 import adventures from '../../../adventures-data';
 import { featureIconMap } from '../../../feature-icons';
 import { CONTACT } from '../../../config/contact';
@@ -54,7 +54,7 @@ export default function ItineraryBuilderClient({ token }: { token: string }) {
   // ---- Load charter + preparation on mount --------------------------------
   useEffect(() => {
     let active = true;
-    Promise.all([getCharterByClientSpaceToken(token), getClientPreparation(token)])
+    Promise.all([fetchClientSpaceCharter(token), getClientPreparation(token)])
       .then(([c, prep]: [Charter | null, ClientPreparation | null]) => {
         if (!active) return;
         setCharter(c);

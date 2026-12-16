@@ -72,9 +72,12 @@ const mockPrep = {
 const mockGetClientPreparation = jest.fn().mockResolvedValue(mockPrep);
 const mockGetCharterByToken = jest.fn().mockResolvedValue(mockCharter);
 
+jest.mock('../lib/publicApi', () => ({
+  fetchClientSpaceCharter: (...args: unknown[]) => mockGetCharterByToken(...args),
+}));
+
 jest.mock('../lib/clientSpace', () => ({
   getClientPreparation: (...args: unknown[]) => mockGetClientPreparation(...args),
-  getCharterByClientSpaceToken: (...args: unknown[]) => mockGetCharterByToken(...args),
   saveCrew: jest.fn().mockResolvedValue(undefined),
   saveTravel: jest.fn().mockResolvedValue(undefined),
   saveActivities: jest.fn().mockResolvedValue(undefined),
