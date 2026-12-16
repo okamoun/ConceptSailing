@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAdminAuth } from './AdminAuthContext';
 import type { AdminUser } from '../../lib/adminUsers';
+import { describeAuthError } from '../../lib/authErrors';
 
 const defaultInput =
   'w-full bg-white/10 border border-white/25 text-white placeholder-blue-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400';
@@ -37,9 +38,10 @@ export default function AdminSignInForm({ inputClassName = defaultInput, onSigne
     started.current = true;
     try {
       await signInWithGoogle();
-    } catch {
+    } catch (err) {
       started.current = false;
-      setError('Google sign-in was cancelled or failed.');
+      console.error('Google sign-in failed:', err);
+      setError(describeAuthError(err, 'google'));
     } finally {
       setBusy(false);
     }
@@ -53,8 +55,9 @@ export default function AdminSignInForm({ inputClassName = defaultInput, onSigne
     try {
       await sendSignInLink(email);
       setLinkSentTo(email.trim());
-    } catch {
-      setError('Could not send the sign-in link. Check the address and try again.');
+    } catch (err) {
+      console.error('Sending the sign-in link failed:', err);
+      setError(describeAuthError(err, 'emailLink'));
     } finally {
       setBusy(false);
     }
