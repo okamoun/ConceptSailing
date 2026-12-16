@@ -17,9 +17,9 @@ jest.mock('../lib/emailjs', () => ({
   }),
 }))
 
-jest.mock('../lib/availability', () => ({
-  getAllCharters: jest.fn().mockResolvedValue([]),
-  createCharter: jest.fn().mockResolvedValue({ id: 'mock-charter' }),
+jest.mock('../lib/publicApi', () => ({
+  fetchBusyPeriods: jest.fn().mockResolvedValue([]),
+  submitBookingRequest: jest.fn().mockResolvedValue('mock-charter'),
 }))
 
 // Firebase is pulled in transitively; stub out the SDK module

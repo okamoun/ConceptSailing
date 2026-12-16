@@ -14,12 +14,12 @@
 // redelivery cost, and the pricing breakdown renders one row per leg whose
 // label references the corresponding port.
 
+jest.mock('../lib/publicApi', () => ({
+  fetchProposal: jest.fn(),
+  sendProposalAction: jest.fn().mockResolvedValue({ status: 'viewed', comment: null }),
+}));
+
 jest.mock('../lib/availability', () => ({
-  getCharterByProposalToken: jest.fn(),
-  markCharterProposalViewed: jest.fn().mockResolvedValue(undefined),
-  addCharterProposalComment: jest.fn().mockResolvedValue(undefined),
-  approveCharterProposal: jest.fn().mockResolvedValue(undefined),
-  rejectCharterProposal: jest.fn().mockResolvedValue(undefined),
   calcTotals: jest.fn().mockReturnValue({
     base: 10000, apa: 2500, vat: 1300, extrasSum: 1400,
     discount: 0, charterFee: 11400, grandTotal: 17200,
@@ -50,9 +50,9 @@ jest.mock('../app/config/contact', () => ({
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import ProposalClient from '../app/proposal/[token]/ProposalClient';
-import { getCharterByProposalToken } from '../lib/availability';
+import { fetchProposal } from '../lib/publicApi';
 
-const mockGet = getCharterByProposalToken as jest.MockedFunction<typeof getCharterByProposalToken>;
+const mockGet = fetchProposal as jest.MockedFunction<typeof fetchProposal>;
 
 // A charter whose delivery and redelivery happen at two different ports, each
 // with its own cost.

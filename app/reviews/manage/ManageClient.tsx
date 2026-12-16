@@ -3,13 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  getReviewByToken,
-  confirmReview,
-  updateReview,
-  deleteReview,
-} from '../../../lib/reviews';
+  fetchManagedReview,
+  confirmManagedReview,
+  editManagedReview,
+  deleteManagedReview,
+} from '../../../lib/publicApi';
 import { trackEvent } from '../../../lib/analytics';
-import type { Review } from '../../../lib/reviews';
+import type { ManagedReview } from '../../../lib/publicData';
 import StarRating from '../../components/StarRating';
 
 type Action = 'confirm' | 'edit' | 'delete';
@@ -20,7 +20,7 @@ interface Props {
 }
 
 export default function ManageClient({ token, action }: Props) {
-  const [review, setReview] = useState<Review | null>(null);
+  const [review, setReview] = useState<ManagedReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
@@ -33,7 +33,7 @@ export default function ManageClient({ token, action }: Props) {
 
   useEffect(() => {
     if (!token) { setLoading(false); setError('Invalid link.'); return; }
-    getReviewByToken(token)
+    fetchManagedReview(token)
       .then(r => {
         if (!r) { setError('Review not found. This link may be expired or already used.'); return; }
         setReview(r);
@@ -50,7 +50,7 @@ export default function ManageClient({ token, action }: Props) {
     if (!review) return;
     setSaving(true);
     try {
-      await confirmReview(review.id);
+      await confirmManagedReview(token);
       trackEvent('review_confirmed', { rating: review.rating });
       setDone(true);
     } catch {
@@ -64,7 +64,7 @@ export default function ManageClient({ token, action }: Props) {
     if (!review) return;
     setSaving(true);
     try {
-      await deleteReview(review.id);
+      await deleteManagedReview(token);
       setDone(true);
     } catch {
       setError('Failed to delete. Please try again.');
@@ -78,7 +78,7 @@ export default function ManageClient({ token, action }: Props) {
     if (!review) return;
     setSaving(true);
     try {
-      await updateReview(review.id, {
+      await editManagedReview(token, {
         title: editTitle.trim(),
         description: editDescription.trim(),
         rating: editRating,

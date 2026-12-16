@@ -13,7 +13,12 @@
 // below with that template before relying on the file for a real submission.
 // ---------------------------------------------------------------------------
 
-import type { Charter } from './availability';
+import type { Charter as FullCharter } from './availability';
+
+// The booking fields the manifest uses. Admin pages pass a full charter, the
+// client space the subset served by /api/client-space/[token]/charter.
+type Charter = Pick<FullCharter, 'startDate' | 'endDate'> &
+  Partial<Pick<FullCharter, 'id' | 'name' | 'boat' | 'deliveryPoint' | 'redeliveryPoint'>>;
 import type { ClientPreparation, ManifestGuest } from './clientSpace';
 import { manifestGuests } from './clientSpace';
 import { getMarinaById } from '../app/marinas-data';

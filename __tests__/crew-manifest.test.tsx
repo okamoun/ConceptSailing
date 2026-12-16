@@ -31,12 +31,15 @@ jest.mock('../app/marinas-data', () => ({
 const mockGetClientPreparation = jest.fn();
 const mockGetCharterByToken = jest.fn();
 
+jest.mock('../lib/publicApi', () => ({
+  fetchClientSpaceCharter: (...args: unknown[]) => mockGetCharterByToken(...args),
+}));
+
 jest.mock('../lib/clientSpace', () => {
   const actual = jest.requireActual('../lib/clientSpace');
   return {
     ...actual,
     getClientPreparation: (...args: unknown[]) => mockGetClientPreparation(...args),
-    getCharterByClientSpaceToken: (...args: unknown[]) => mockGetCharterByToken(...args),
   };
 });
 

@@ -9,7 +9,6 @@ import {
   arrayUnion,
   serverTimestamp,
   query,
-  where,
   orderBy,
   limit,
   type Timestamp,
@@ -358,14 +357,6 @@ export async function getClientPreparation(token: string): Promise<ClientPrepara
   const snap = await getDoc(doc(db, COLLECTION, token));
   if (!snap.exists()) return null;
   return { token, ...snap.data() } as ClientPreparation;
-}
-
-export async function getCharterByClientSpaceToken(token: string): Promise<Charter | null> {
-  const q = query(collection(db, 'availability'), where('clientSpaceToken', '==', token));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { id: d.id, ...d.data() } as import('./availability').Charter;
 }
 
 async function patchPrep(token: string, data: Record<string, unknown>): Promise<void> {

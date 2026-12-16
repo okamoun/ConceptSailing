@@ -1,9 +1,9 @@
+jest.mock('../lib/publicApi', () => ({
+  fetchProposal: jest.fn(),
+  sendProposalAction: jest.fn(),
+}));
+
 jest.mock('../lib/availability', () => ({
-  getCharterByProposalToken: jest.fn(),
-  markCharterProposalViewed: jest.fn().mockResolvedValue(undefined),
-  addCharterProposalComment: jest.fn().mockResolvedValue(undefined),
-  approveCharterProposal: jest.fn().mockResolvedValue(undefined),
-  rejectCharterProposal: jest.fn().mockResolvedValue(undefined),
   calcTotals: jest.fn().mockReturnValue({
     base: 10000, apa: 3000, vat: 1300, extrasSum: 0, discount: 0, charterFee: 10000, grandTotal: 16300,
   }),
@@ -25,19 +25,20 @@ jest.mock('../app/config/contact', () => ({
 import React from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import ProposalClient from '../app/proposal/[token]/ProposalClient';
-import {
-  getCharterByProposalToken,
-  markCharterProposalViewed,
-  addCharterProposalComment,
-  approveCharterProposal,
-  rejectCharterProposal,
-} from '../lib/availability';
+import { fetchProposal, sendProposalAction } from '../lib/publicApi';
 
-const mockGet = getCharterByProposalToken as jest.MockedFunction<typeof getCharterByProposalToken>;
-const mockViewed = markCharterProposalViewed as jest.MockedFunction<typeof markCharterProposalViewed>;
-const mockComment = addCharterProposalComment as jest.MockedFunction<typeof addCharterProposalComment>;
-const mockApprove = approveCharterProposal as jest.MockedFunction<typeof approveCharterProposal>;
-const mockReject = rejectCharterProposal as jest.MockedFunction<typeof rejectCharterProposal>;
+const mockGet = fetchProposal as jest.MockedFunction<typeof fetchProposal>;
+const mockAction = sendProposalAction as jest.MockedFunction<typeof sendProposalAction>;
+const TOKEN = 'abc123def456';
+
+beforeEach(() => {
+  mockAction.mockImplementation(async (_token, action) => ({
+    status: action.action === 'approve' ? 'approved'
+      : action.action === 'reject' ? 'rejected'
+      : action.action === 'comment' ? 'commented' : 'viewed',
+    comment: null,
+  }));
+});
 
 const BASE_PROPOSAL = {
   token: 'abc123def456',
@@ -130,31 +131,31 @@ describe('ProposalClient — data display', () => {
 });
 
 describe('ProposalClient — mark as viewed', () => {
-  it('calls markCharterProposalViewed when status is "sent"', async () => {
+  it('records the view when status is "sent"', async () => {
     mockGet.mockResolvedValue(BASE_CHARTER); // status: 'sent'
     render(<ProposalClient token="abc123def456" />);
     await screen.findByText('Jean Dupont');
-    expect(mockViewed).toHaveBeenCalledWith('charter-123');
+    expect(mockAction).toHaveBeenCalledWith(TOKEN, { action: 'view' });
   });
 
-  it('does NOT call markCharterProposalViewed when status is "viewed"', async () => {
+  it('does NOT record a view when status is "viewed"', async () => {
     mockGet.mockResolvedValue({
       ...BASE_CHARTER,
       proposal: { ...BASE_PROPOSAL, status: 'viewed' as const },
     });
     render(<ProposalClient token="abc123def456" />);
     await screen.findByText('Jean Dupont');
-    expect(mockViewed).not.toHaveBeenCalled();
+    expect(mockAction).not.toHaveBeenCalled();
   });
 
-  it('does NOT call markCharterProposalViewed when status is "approved"', async () => {
+  it('does NOT record a view when status is "approved"', async () => {
     mockGet.mockResolvedValue({
       ...BASE_CHARTER,
       proposal: { ...BASE_PROPOSAL, status: 'approved' as const },
     });
     render(<ProposalClient token="abc123def456" />);
     await screen.findByText('Jean Dupont');
-    expect(mockViewed).not.toHaveBeenCalled();
+    expect(mockAction).not.toHaveBeenCalled();
   });
 });
 
@@ -178,7 +179,7 @@ describe('ProposalClient — approve / reject', () => {
     expect(screen.getByText('Proposal Approved')).toBeInTheDocument();
   });
 
-  it('approve flow: shows confirmation then calls approveCharterProposal', async () => {
+  it('approve flow: shows confirmation then sends the approval', async () => {
     mockGet.mockResolvedValue(BASE_CHARTER);
     render(<ProposalClient token="abc123def456" />);
     await screen.findByText('Jean Dupont');
@@ -188,7 +189,7 @@ describe('ProposalClient — approve / reject', () => {
 
     fireEvent.click(screen.getByText('Yes, Approve'));
     await waitFor(() => {
-      expect(mockApprove).toHaveBeenCalledWith('charter-123');
+      expect(mockAction).toHaveBeenCalledWith(TOKEN, { action: 'approve' });
     });
   });
 
@@ -202,10 +203,10 @@ describe('ProposalClient — approve / reject', () => {
 
     fireEvent.click(screen.getByText('Cancel'));
     expect(await screen.findByText('✓ Approve This Proposal')).toBeInTheDocument();
-    expect(mockApprove).not.toHaveBeenCalled();
+    expect(mockAction).not.toHaveBeenCalledWith(TOKEN, { action: 'approve' });
   });
 
-  it('reject flow: shows confirmation then calls rejectCharterProposal', async () => {
+  it('reject flow: shows confirmation then sends the rejection', async () => {
     mockGet.mockResolvedValue(BASE_CHARTER);
     render(<ProposalClient token="abc123def456" />);
     await screen.findByText('Jean Dupont');
@@ -215,13 +216,13 @@ describe('ProposalClient — approve / reject', () => {
 
     fireEvent.click(screen.getByText('Yes, Decline'));
     await waitFor(() => {
-      expect(mockReject).toHaveBeenCalledWith('charter-123');
+      expect(mockAction).toHaveBeenCalledWith(TOKEN, { action: 'reject' });
     });
   });
 });
 
 describe('ProposalClient — comment form', () => {
-  it('submits a comment with isAdmin: false', async () => {
+  it('submits the client comment to the proposal route', async () => {
     // Use 'viewed' status to avoid the auto-mark-viewed transition changing state
     // before the comment is submitted.
     const viewedCharter = {
@@ -241,11 +242,11 @@ describe('ProposalClient — comment form', () => {
     fireEvent.click(screen.getByText('Send Message'));
 
     await waitFor(() => {
-      expect(mockComment).toHaveBeenCalledWith(
-        'charter-123',
-        { author: 'A Reviewer', text: 'Can we adjust the APA?', isAdmin: false },
-        'viewed'
-      );
+      expect(mockAction).toHaveBeenCalledWith(TOKEN, {
+        action: 'comment',
+        author: 'A Reviewer',
+        text: 'Can we adjust the APA?',
+      });
     });
   });
 

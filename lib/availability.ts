@@ -9,8 +9,6 @@ import {
   serverTimestamp,
   arrayUnion,
   arrayRemove,
-  where,
-  query,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -174,9 +172,9 @@ function defaultExpiresAt(): string {
 }
 
 function generateToken(): string {
-  const bytes = new Array(16);
-  for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
-  return bytes.map(b => b.toString(16).padStart(2, '0')).join('');
+  // The token is the only credential of the client's proposal link.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
 // ---------------------------------------------------------------------------
@@ -337,14 +335,6 @@ export async function updateCharterProposal(
   await updateDoc(doc(db, COLLECTION, charterId), updates);
 }
 
-export async function getCharterByProposalToken(token: string): Promise<Charter | null> {
-  const q = query(collection(db, COLLECTION), where('proposal.token', '==', token));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { id: d.id, ...d.data() } as Charter;
-}
-
 // Returns all charters that have a proposal sub-object.
 export async function getChartersWithProposals(): Promise<Charter[]> {
   const snap = await getDocs(collection(db, COLLECTION));
@@ -367,13 +357,6 @@ export async function markCharterProposalSent(charterId: string): Promise<void> 
   });
 }
 
-export async function markCharterProposalViewed(charterId: string): Promise<void> {
-  await updateDoc(doc(db, COLLECTION, charterId), {
-    'proposal.status': 'viewed',
-    'proposal.viewedAt': serverTimestamp(),
-  });
-}
-
 export async function addCharterProposalComment(
   charterId: string,
   comment: Omit<ProposalComment, 'id' | 'createdAt'>,
@@ -391,10 +374,6 @@ export async function addCharterProposalComment(
     updates['proposal.status'] = 'commented';
   }
   await updateDoc(doc(db, COLLECTION, charterId), updates);
-}
-
-export async function approveCharterProposal(charterId: string): Promise<void> {
-  await updateDoc(doc(db, COLLECTION, charterId), { 'proposal.status': 'approved' });
 }
 
 // ---------------------------------------------------------------------------
@@ -446,6 +425,3 @@ export async function deleteBookingDocument(
   });
 }
 
-export async function rejectCharterProposal(charterId: string): Promise<void> {
-  await updateDoc(doc(db, COLLECTION, charterId), { 'proposal.status': 'rejected' });
-}

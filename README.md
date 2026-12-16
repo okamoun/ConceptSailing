@@ -74,6 +74,11 @@ NEXT_PUBLIC_EMAILJS_BUSINESS_TEMPLATE_ID=
 NEXT_PUBLIC_EMAILJS_CLIENT_TEMPLATE_ID=
 NEXT_PUBLIC_EMAILJS_SIMPLE_TEMPLATE_ID=
 
+# Firebase Admin SDK (server-side only — no NEXT_PUBLIC_ prefix). Used by the
+# public API routes in app/api/** to read bookings and reviews on the server.
+# The service-account JSON key, raw or base64-encoded. See docs/ADMIN_AUTH.md.
+FIREBASE_SERVICE_ACCOUNT_KEY=
+
 # OpenAI — server-side only, no NEXT_PUBLIC_ prefix
 OPENAI_API_KEY=
 
@@ -142,6 +147,7 @@ ConceptSailing/
 │   └── destinations-data.ts    # Static destination data with coordinates
 ├── lib/                        # Shared business logic
 │   ├── firebase.ts             # Firebase SDK init
+│   ├── firebaseAdmin.ts        # Server-only Admin SDK for the public API routes
 │   ├── emailjs.ts              # sendBookingEmail(), sendContactEmail()
 │   ├── reviews.ts              # Firestore CRUD for reviews
 │   ├── submissions.ts          # Firestore CRUD for bookings + contacts
@@ -183,16 +189,17 @@ ConceptSailing/
 
 ### Booking
 1. User fills the form at `/booking`
-2. `saveBookingSubmission()` writes to Firestore `bookings` collection
+2. `submitBookingRequest()` posts to `/api/booking-request`, which saves a `web_request` charter in `availability`
 3. `sendBookingEmail()` sends EmailJS templates to both business and client
 4. User is redirected to `/booking-confirmation`
 
 ### Reviews
-1. Admin creates a review invite link with a unique token
-2. Customer submits a review at `/reviews/manage?token=<token>`
-3. `createReview()` saves to Firestore with `status: 'pending'`
-4. Admin confirms at `/admin/reviews` → `confirmReview()` sets `status: 'confirmed'`
-5. `/reviews` page renders only confirmed reviews via `getConfirmedReviews()`
+1. Customer submits a review at `/reviews`; `createReview()` saves it with `status: 'pending'`
+2. They are emailed confirm / edit / delete links to `/reviews/manage?token=<token>`, served by `/api/reviews/manage/[token]`
+3. `/reviews` and the home page list confirmed reviews from `GET /api/reviews` (no emails or tokens)
+
+### Private data and the API routes
+Bookings (`availability`) and `reviews` are readable only by staff in `firestore.rules`. Public pages get what they need from server routes under `app/api/` that use the Firebase Admin SDK (`FIREBASE_SERVICE_ACCOUNT_KEY`). See `docs/ADMIN_AUTH.md`.
 
 ---
 
@@ -217,7 +224,8 @@ Always import from `app/config/contact.ts` (`CONTACT`). Never hardcode email add
 
 | Collection | Managed by | Key fields |
 |---|---|---|
-| `reviews` | `lib/reviews.ts` | `status`, `token`, `rating`, `photos`, `order` |
+| `availability` | `lib/availability.ts` (staff), `app/api/*` (public) | `status`, `startDate`, `endDate`, client details, `proposal`, `clientSpaceToken` |
+| `reviews` | `lib/reviews.ts` (staff), `app/api/reviews*` (public) | `status`, `token`, `rating`, `photos`, `order` |
 | `bookings` | `lib/submissions.ts` | `name`, `email`, `boat`, `date`, `passengers`, `embarkationPoint` |
 | `contacts` | `lib/submissions.ts` | `name`, `email`, `message` |
 
