@@ -28,6 +28,7 @@ jest.mock('../app/marinas-data', () => ({
   }),
   getMarinaById: (id: string) =>
     ['nea-peramos', 'alimos'].includes(id) ? { id, name: id } : undefined,
+  toMarinaId: (v?: string) => (v === 'Alimos Marina' ? 'alimos' : v),
 }));
 
 jest.mock('../app/adventures-data', () => ({
