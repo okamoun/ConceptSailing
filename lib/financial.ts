@@ -5,7 +5,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { DEFAULT_MARINA_ID } from '@/app/marinas-data';
+import { DEFAULT_MARINA_ID, toMarinaId } from '@/app/marinas-data';
 import type { Charter } from './availability';
 
 export interface PricingConfig {
@@ -101,9 +101,11 @@ export function computeCharterFinancials(
   if (charter.relocationAmount != null) {
     relocation = charter.relocationAmount;
   } else {
+    const deliveryId   = toMarinaId(charter.deliveryPoint);
+    const redeliveryId = toMarinaId(charter.redeliveryPoint);
     const atBase =
-      (!charter.deliveryPoint   || charter.deliveryPoint   === DEFAULT_MARINA_ID) &&
-      (!charter.redeliveryPoint || charter.redeliveryPoint === DEFAULT_MARINA_ID);
+      (!deliveryId   || deliveryId   === DEFAULT_MARINA_ID) &&
+      (!redeliveryId || redeliveryId === DEFAULT_MARINA_ID);
     relocation = atBase ? 0 : pricing.relocationFee;
   }
 

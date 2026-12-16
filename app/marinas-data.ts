@@ -83,8 +83,19 @@ export const marinas: Marina[] = [
 
 export const DEFAULT_MARINA_ID = 'nea-peramos';
 
+// Looks a marina up by id. Also accepts the marina's display name, because
+// web bookings made before the fix stored the name (e.g. "Corfu – Gouvia Marina")
+// in deliveryPoint/redeliveryPoint instead of the id.
 export function getMarinaById(id: string): Marina | undefined {
-  return marinas.find(m => m.id === id);
+  if (!id) return undefined;
+  return marinas.find(m => m.id === id) ?? marinas.find(m => m.name === id);
+}
+
+// Normalises a stored delivery/redelivery value (id, or legacy name) to a
+// marina id; returns the value unchanged when it matches no marina.
+export function toMarinaId(value: string | undefined): string | undefined {
+  if (!value) return value;
+  return getMarinaById(value)?.id ?? value;
 }
 
 // Group marinas by region for grouped <select>

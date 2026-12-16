@@ -11,7 +11,7 @@ import {
   type Charter,
   type CharterStatus,
 } from '../../../../../lib/availability';
-import { marinasByRegion, getMarinaById } from '../../../../marinas-data';
+import { marinasByRegion, getMarinaById, toMarinaId } from '../../../../marinas-data';
 import adventures from '../../../../adventures-data';
 
 interface Props {
@@ -64,8 +64,8 @@ export function charterToForm(c: Charter): BookingForm {
     boat: c.boat ?? '',
     embarkationPoint: c.embarkationPoint ?? '',
     disembarkationPort: c.disembarkationPort ?? '',
-    deliveryPoint: c.deliveryPoint ?? '',
-    redeliveryPoint: c.redeliveryPoint ?? '',
+    deliveryPoint: toMarinaId(c.deliveryPoint) ?? '',
+    redeliveryPoint: toMarinaId(c.redeliveryPoint) ?? '',
     selectedTheme: c.selectedTheme ?? '',
     holidayDescription: c.holidayDescription ?? '',
     note: c.note ?? '',

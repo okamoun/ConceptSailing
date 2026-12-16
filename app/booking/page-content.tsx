@@ -153,8 +153,10 @@ export default function BookingPageContent() {
         boat: blueOneBoat.name,
         passengers,
         embarkationPoint: getMarinaById(deliveryPoint)?.name || deliveryPoint,
-        deliveryPoint: getMarinaById(deliveryPoint)?.name || deliveryPoint,
-        redeliveryPoint: getMarinaById(actualRedelivery)?.name || actualRedelivery,
+        // deliveryPoint / redeliveryPoint are marina ids (see lib/availability.ts);
+        // the admin pickers and client space look them up with getMarinaById.
+        deliveryPoint,
+        redeliveryPoint: actualRedelivery,
       };
       if (holidayDescription) charterData.holidayDescription = holidayDescription;
       if (selectedTheme) charterData.selectedTheme = adventures.find(a => a.id === selectedTheme)?.name;

@@ -21,7 +21,7 @@ import { getAllReviews, adminDeleteReview, updateReviewOrder } from '../../lib/r
 import type { Review } from '../../lib/reviews';
 import StarRating from '../components/StarRating';
 import MarinaMap from './MarinaMap';
-import { marinasByRegion, getMarinaById, DEFAULT_MARINA_ID } from '../marinas-data';
+import { marinasByRegion, getMarinaById, DEFAULT_MARINA_ID, toMarinaId } from '../marinas-data';
 import { initClientSpace } from '../../lib/clientSpace';
 import { useTableSort, SortHeader } from './useTableSort';
 
@@ -157,8 +157,9 @@ export default function AdminDashboardClient() {
   function selectCharter(c: Charter) {
     if (selectedCharterId === c.id) { setSelectedCharterId(null); return; }
     setSelectedCharterId(c.id);
-    setEditDelivery(c.deliveryPoint ?? DEFAULT_MARINA_ID);
-    setEditRedelivery(c.redeliveryPoint ?? c.deliveryPoint ?? DEFAULT_MARINA_ID);
+    const delivery = toMarinaId(c.deliveryPoint);
+    setEditDelivery(delivery ?? DEFAULT_MARINA_ID);
+    setEditRedelivery(toMarinaId(c.redeliveryPoint) ?? delivery ?? DEFAULT_MARINA_ID);
   }
 
   async function handleDeleteCharter(id: string) {
