@@ -1,0 +1,145 @@
+rules_version = '2';
+
+// Firestore security rules for ConceptSailing.
+// Deploy with:  firebase deploy --only firestore:rules,storage --project <project-id>
+//
+// Staff access: a signed-in Firebase Auth user whose verified email has a
+// document at staff/{lower-case email}. See docs/ADMIN_AUTH.md.
+//
+// Known gap (phase 2): public pages still read the `availability` collection,
+// the `reviews` collection and client-space data directly from the browser,
+// so those reads stay open below. Moving them behind server routes will let
+// us restrict them to staff.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+    function signedInEmail() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        ? request.auth.token.email.lower()
+        : '';
+    }
+    function staffPath() {
+      return /databases/$(database)/documents/staff/$(signedInEmail());
+    }
+    function isStaff() {
+      return signedInEmail() != ''
+        && exists(staffPath())
+        && get(staffPath()).data.get('active', true) != false;
+    }
+    function isSuperAdmin() {
+      return isStaff() && get(staffPath()).data.get('isSuperAdmin', false) == true;
+    }
+    function canUsePage(page) {
+      return isSuperAdmin()
+        || (isStaff() && page in get(staffPath()).data.get('pages', []));
+    }
+    function changes() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // ── Staff (who may use the admin area) ───────────────────────────────
+    match /staff/{email} {
+      allow get: if signedInEmail() == email || isSuperAdmin();
+      allow list, write: if isSuperAdmin();
+    }
+
+    // Old username/password records (plain-text passwords). Closed entirely;
+    // delete the collection once everyone has moved to staff/.
+    match /admin_users/{doc=**} {
+      allow read, write: if false;
+    }
+
+    // ── Bookings / charters ──────────────────────────────────────────────
+    match /availability/{charterId} {
+      // Phase 2: the public calendar, proposal page and client space still
+      // read charters directly. Restrict to isStaff() once they use server routes.
+      allow read: if true;
+
+      allow create: if isStaff() || (
+        // Web booking request from /booking
+        request.resource.data.status == 'web_request'
+        && request.resource.data.keys().hasOnly([
+             'status', 'startDate', 'endDate', 'name', 'email', 'phone', 'boat',
+             'passengers', 'embarkationPoint', 'deliveryPoint', 'redeliveryPoint',
+             'holidayDescription', 'selectedTheme', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.email is string
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.get('holidayDescription', '').size() <= 5000
+      );
+
+      allow update: if isStaff() || (
+        // Client acting on a proposal they were sent: view, comment, approve, reject.
+        resource.data.get('proposal', null) != null
+        && changes().hasOnly(['proposal'])
+        && request.resource.data.proposal.diff(resource.data.proposal).affectedKeys()
+             .hasOnly(['status', 'viewedAt', 'comments'])
+        && request.resource.data.proposal.status in
+             ['sent', 'viewed', 'commented', 'approved', 'rejected']
+      );
+
+      allow delete: if isStaff();
+    }
+
+    // ── Client preparation space (doc id is the secret client token) ──────
+    match /clientPreparations/{token} {
+      allow get: if true;                 // only someone holding the token can address it
+      allow list: if isStaff();
+      allow create, delete: if isStaff();
+      allow update: if isStaff() || (
+        request.resource.data.get('token', token) == resource.data.get('token', token)
+        && request.resource.data.get('charterId', null) == resource.data.get('charterId', null)
+      );
+
+      match /history/{snapshotId} {
+        allow read, create: if true;      // path includes the secret token
+        allow update, delete: if isStaff();
+      }
+    }
+
+    // ── Reviews ──────────────────────────────────────────────────────────
+    match /reviews/{reviewId} {
+      // Phase 2: the manage page finds a review by its token with a query,
+      // which needs list access. Restrict to confirmed reviews afterwards.
+      allow read: if true;
+      allow create: if request.resource.data.status == 'pending'
+        && request.resource.data.get('order', 0) == 0;
+      allow update: if canUsePage('/admin/reviews') || (
+        // Reviewer editing their own review sends it back to moderation.
+        changes().hasOnly(['title', 'description', 'rating', 'photos', 'name', 'status', 'confirmedAt'])
+        && request.resource.data.status == 'pending'
+      );
+      allow delete: if canUsePage('/admin/reviews');
+    }
+
+    // ── Contact form ─────────────────────────────────────────────────────
+    match /contacts/{contactId} {
+      allow create: if true;
+      allow read, update, delete: if isStaff();
+    }
+
+    // ── Site content managed from the admin area ─────────────────────────
+    match /photo_meta/{id} {
+      allow read: if true;
+      allow write: if canUsePage('/admin/photos');
+    }
+    match /theme_metadata/{id} {
+      allow read: if true;
+      allow write: if canUsePage('/admin/themes');
+    }
+
+    // ── Pricing ──────────────────────────────────────────────────────────
+    match /financial_config/{docId} {
+      allow read: if isStaff();
+      allow write: if canUsePage('/admin/financial');
+    }
+
+    // Anything not listed above is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

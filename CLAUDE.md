@@ -76,7 +76,12 @@ AVIATIONSTACK_API_KEY=      # fallback provider, used when AeroDataBox doesn't a
 
 # Google Analytics (optional)
 NEXT_PUBLIC_GA_ID=
+
+# Local development only: connect to the Firebase emulators
+NEXT_PUBLIC_FIREBASE_EMULATORS=
 ```
+
+Admin sign-in is Firebase Authentication (Google or email link) plus a `staff/{email}` record; access is enforced by `firestore.rules` and `storage.rules`. There is no admin password variable. See `docs/ADMIN_AUTH.md`.
 
 ---
 

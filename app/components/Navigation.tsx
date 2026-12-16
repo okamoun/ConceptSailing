@@ -5,6 +5,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAdminAuth } from '../admin/AdminAuthContext';
+import AdminSignInForm from '../admin/AdminSignInForm';
+import { displayName, type AdminUser } from '../../lib/adminUsers';
 
 const ADMIN_PAGE_LABELS: Record<string, string> = {
   '/admin':                 'Dashboard',
@@ -40,13 +42,9 @@ export default function Navigation() {
   const [mobileLoginOpen, setMobileLoginOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [loggingIn, setLoggingIn] = useState(false);
   const adminRef = useRef<HTMLDivElement>(null);
 
-  const { authed, allowedPages, isSuperAdmin, currentUser, login, logout } = useAdminAuth();
+  const { authed, allowedPages, isSuperAdmin, currentUser, logout } = useAdminAuth();
   const router = useRouter();
   const pathname = usePathname() ?? '';
 
@@ -80,23 +78,12 @@ export default function Navigation() {
   // Close the mobile menu on navigation
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
-    setLoggingIn(true);
-    setLoginError('');
-    const user = await login(username, password);
-    setLoggingIn(false);
-    if (user) {
-      setLoginOpen(false);
-      setMobileOpen(false);
-      setUsername('');
-      setPassword('');
-      const pages = user.isSuperAdmin ? ['/admin'] : user.pages;
-      const firstPage = pages[0];
-      if (firstPage) router.push(firstPage);
-    } else {
-      setLoginError('Incorrect username or password.');
-    }
+  function handleSignedIn(user: AdminUser) {
+    setLoginOpen(false);
+    setMobileOpen(false);
+    const pages = user.isSuperAdmin ? ['/admin'] : user.pages;
+    const firstPage = pages[0];
+    if (firstPage) router.push(firstPage);
   }
 
   function handleLogout() {
@@ -106,34 +93,7 @@ export default function Navigation() {
   }
 
   const loginFields = (
-    <>
-      <input
-        type="text"
-        placeholder="Username"
-        aria-label="Username"
-        value={username}
-        onChange={e => setUsername(e.target.value)}
-        autoComplete="username"
-        className={darkInput}
-      />
-      <input
-        type="password"
-        placeholder="Password"
-        aria-label="Password"
-        value={password}
-        onChange={e => setPassword(e.target.value)}
-        autoComplete="current-password"
-        className={darkInput}
-      />
-      {loginError && <p role="alert" className="text-red-300 text-xs mb-0">{loginError}</p>}
-      <button
-        type="submit"
-        disabled={loggingIn}
-        className="w-full bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white text-sm font-semibold py-2 rounded-lg transition-colors"
-      >
-        {loggingIn ? 'Signing in…' : 'Sign In'}
-      </button>
-    </>
+    <AdminSignInForm inputClassName={darkInput} onSignedIn={handleSignedIn} />
   );
 
   return (
@@ -198,13 +158,12 @@ export default function Navigation() {
                   Login
                 </button>
                 {loginOpen && (
-                  <form
-                    onSubmit={handleLogin}
+                  <div
                     className="absolute right-0 top-full mt-3 w-72 bg-[#0a1f3c] border border-white/15 rounded-2xl p-5 shadow-2xl space-y-3"
                   >
                     <p className="text-white text-xs font-semibold uppercase tracking-widest mb-1">Admin Login</p>
                     {loginFields}
-                  </form>
+                  </div>
                 )}
               </>
             ) : (
@@ -215,7 +174,7 @@ export default function Navigation() {
                   className="flex items-center gap-1.5 text-sky-200 hover:text-white text-sm font-medium transition-colors px-2 py-2"
                 >
                   <UserIcon />
-                  {currentUser?.username ?? 'Admin'}
+                  {displayName(currentUser) || 'Admin'}
                   <svg className={`w-3 h-3 transition-transform ${adminOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
@@ -316,15 +275,15 @@ export default function Navigation() {
                   Admin Login
                 </button>
                 {mobileLoginOpen && (
-                  <form onSubmit={handleLogin} className="px-3 pt-2 pb-3 space-y-3">
+                  <div className="px-3 pt-2 pb-3 space-y-3">
                     {loginFields}
-                  </form>
+                  </div>
                 )}
               </>
             ) : (
               <>
                 <p className="px-3 py-2 text-sky-300 text-xs font-semibold uppercase tracking-widest mb-0">
-                  {currentUser?.username} · {isSuperAdmin ? 'Super Admin' : 'Admin'}
+                  {displayName(currentUser)} · {isSuperAdmin ? 'Super Admin' : 'Admin'}
                 </p>
                 {allowedPages.map(page => (
                   <Link

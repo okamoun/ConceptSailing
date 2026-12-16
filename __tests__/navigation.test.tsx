@@ -1,34 +1,41 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import Navigation from '../app/components/Navigation'
+import { useAdminAuth } from '../app/admin/AdminAuthContext'
 
-const mockLogin = jest.fn()
+const mockGoogle = jest.fn()
+const mockSendLink = jest.fn()
 const mockLogout = jest.fn()
 
+jest.mock('../lib/firebase', () => ({ db: {}, auth: {}, storage: {} }))
 jest.mock('../app/admin/AdminAuthContext', () => ({
   useAdminAuth: jest.fn(),
 }))
 
 function setupUnauthenticated() {
-  const { useAdminAuth } = require('../app/admin/AdminAuthContext')
   ;(useAdminAuth as jest.Mock).mockReturnValue({
+    status: 'signed_out',
     authed: false,
+    signedInEmail: null,
     allowedPages: [],
     isSuperAdmin: false,
     currentUser: null,
-    login: mockLogin,
+    signInWithGoogle: mockGoogle,
+    sendSignInLink: mockSendLink,
     logout: mockLogout,
   })
 }
 
-function setupAuthenticated(username = 'admin', isSuperAdmin = false, pages = ['/admin']) {
-  const { useAdminAuth } = require('../app/admin/AdminAuthContext')
+function setupAuthenticated(name = 'admin', isSuperAdmin = false, pages = ['/admin']) {
   ;(useAdminAuth as jest.Mock).mockReturnValue({
+    status: 'authed',
     authed: true,
+    signedInEmail: `${name}@example.com`,
     allowedPages: pages,
     isSuperAdmin,
-    currentUser: { username },
-    login: mockLogin,
+    currentUser: { email: `${name}@example.com`, name, pages },
+    signInWithGoogle: mockGoogle,
+    sendSignInLink: mockSendLink,
     logout: mockLogout,
   })
 }
@@ -91,44 +98,59 @@ describe('Navigation — Admin Login (unauthenticated)', () => {
     expect(screen.getByText('Admin Login')).toBeInTheDocument()
   })
 
-  test('login form has Username placeholder', () => {
+  test('sign-in offers Google and an email link, with no password field', () => {
     render(<Navigation />)
     fireEvent.click(screen.getByText('Login'))
-    expect(screen.getAllByPlaceholderText('Username').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Continue with Google').length).toBeGreaterThan(0)
+    expect(screen.getAllByPlaceholderText('Email address').length).toBeGreaterThan(0)
+    expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument()
   })
 
-  test('login form has Password placeholder', () => {
+  test('Continue with Google starts Google sign-in', async () => {
+    mockGoogle.mockResolvedValue(undefined)
     render(<Navigation />)
     fireEvent.click(screen.getByText('Login'))
-    expect(screen.getAllByPlaceholderText('Password').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getAllByText('Continue with Google')[0])
+    expect(mockGoogle).toHaveBeenCalledTimes(1)
   })
 
-  test('login form shows Sign In button', () => {
+  test('sends a sign-in link and confirms where it went', async () => {
+    mockSendLink.mockResolvedValue(undefined)
     render(<Navigation />)
     fireEvent.click(screen.getByText('Login'))
-    expect(screen.getAllByText('Sign In').length).toBeGreaterThan(0)
-  })
-
-  test('shows error message "Incorrect username or password." on failed login', async () => {
-    mockLogin.mockResolvedValue(null)
-    render(<Navigation />)
-    fireEvent.click(screen.getByText('Login'))
-
-    fireEvent.change(screen.getAllByPlaceholderText('Username')[0], {
-      target: { value: 'wrong' },
+    fireEvent.change(screen.getAllByPlaceholderText('Email address')[0], {
+      target: { value: 'agent@example.com' },
     })
-    fireEvent.change(screen.getAllByPlaceholderText('Password')[0], {
-      target: { value: 'wrong' },
-    })
-    fireEvent.submit(screen.getAllByRole('button', { name: /Sign In/ })[0].closest('form')!)
+    fireEvent.click(screen.getAllByText('Email me a sign-in link')[0])
+    await screen.findAllByText('agent@example.com')
+    expect(mockSendLink).toHaveBeenCalledWith('agent@example.com')
+  })
 
-    await screen.findAllByText('Incorrect username or password.')
-    expect(screen.getAllByText('Incorrect username or password.').length).toBeGreaterThan(0)
+  test('shows an error when the sign-in link cannot be sent', async () => {
+    mockSendLink.mockRejectedValue(new Error('nope'))
+    render(<Navigation />)
+    fireEvent.click(screen.getByText('Login'))
+    fireEvent.change(screen.getAllByPlaceholderText('Email address')[0], {
+      target: { value: 'agent@example.com' },
+    })
+    fireEvent.click(screen.getAllByText('Email me a sign-in link')[0])
+    await screen.findAllByText(/Could not send the sign-in link/)
+  })
+
+  test('explains when a signed-in account has no admin access', () => {
+      ;(useAdminAuth as jest.Mock).mockReturnValue({
+      status: 'no_access', authed: false, signedInEmail: 'stranger@example.com',
+      allowedPages: [], isSuperAdmin: false, currentUser: null,
+      signInWithGoogle: mockGoogle, sendSignInLink: mockSendLink, logout: mockLogout,
+    })
+    render(<Navigation />)
+    fireEvent.click(screen.getByText('Login'))
+    expect(screen.getAllByText(/stranger@example.com doesn.t have admin access/).length).toBeGreaterThan(0)
   })
 })
 
 describe('Navigation — Authenticated Admin', () => {
-  test('shows username instead of Login button when authenticated', () => {
+  test('shows the staff name instead of Login button when authenticated', () => {
     setupAuthenticated('captain')
     render(<Navigation />)
     expect(screen.queryByText('Login')).not.toBeInTheDocument()

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAdminAuth } from './AdminAuthContext';
+import { displayName } from '../../lib/adminUsers';
 
 const NAV_LINKS = [
   { href: '/admin',                   label: 'Dashboard' },
@@ -53,10 +54,10 @@ export default function AdminNav() {
       {/* Current user + Logout */}
       <div className="flex items-center gap-2 flex-shrink-0">
         {currentUser && (
-          <span className="text-blue-400 text-xs hidden sm:inline">{currentUser.username}</span>
+          <span className="text-blue-400 text-xs hidden sm:inline">{displayName(currentUser)}</span>
         )}
         <button
-          onClick={logout}
+          onClick={() => logout()}
           className="text-blue-400 hover:text-white text-xs px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
         >
           Log out

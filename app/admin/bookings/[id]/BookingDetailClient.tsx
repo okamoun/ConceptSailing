@@ -20,6 +20,7 @@ import {
 import { initClientSpace } from '../../../../lib/clientSpace';
 import { getMarinaById } from '../../../marinas-data';
 import { useAdminAuth } from '../../AdminAuthContext';
+import { displayName } from '../../../../lib/adminUsers';
 
 interface Props {
   id: string;
@@ -49,7 +50,7 @@ function fmtBytes(n?: number): string {
 export default function BookingDetailClient({ id }: Props) {
   const router = useRouter();
   const { currentUser } = useAdminAuth();
-  const author = currentUser?.username ?? 'admin';
+  const author = displayName(currentUser) || 'admin';
 
   const [charter, setCharter] = useState<Charter | null>(null);
   const [loading, setLoading] = useState(true);

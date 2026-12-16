@@ -77,8 +77,9 @@ NEXT_PUBLIC_EMAILJS_SIMPLE_TEMPLATE_ID=
 # OpenAI — server-side only, no NEXT_PUBLIC_ prefix
 OPENAI_API_KEY=
 
-# Admin dashboard password
-NEXT_PUBLIC_ADMIN_SECRET=
+# Admin sign-in uses Firebase Authentication — no admin password variable.
+# See docs/ADMIN_AUTH.md. For local work against the Firebase emulators:
+# NEXT_PUBLIC_FIREBASE_EMULATORS=true
 
 # Google Analytics (optional)
 NEXT_PUBLIC_GA_ID=
@@ -133,7 +134,7 @@ ConceptSailing/
 │   ├── destinations/           # Google Maps integration
 │   ├── specifications/
 │   ├── blueone/                # Yacht brand section (gallery, booking, contact)
-│   ├── admin/                  # Password-protected admin dashboard
+│   ├── admin/                  # Admin dashboard (Firebase Auth sign-in, see docs/ADMIN_AUTH.md)
 │   ├── chef/[slug]/            # Dynamic chef profile pages
 │   ├── themes/[id]/            # Dynamic adventure theme pages
 │   ├── adventures-data.ts      # Static adventure definitions + itineraries
@@ -173,7 +174,7 @@ ConceptSailing/
 | `/contact` | General contact form |
 | `/reviews` | Public confirmed reviews |
 | `/reviews/manage` | Token-based review submission/edit |
-| `/admin` | Admin dashboard (password protected) |
+| `/admin` | Admin dashboard (staff sign-in) |
 | `/admin/reviews` | Admin review moderation |
 
 ---
