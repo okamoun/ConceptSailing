@@ -98,6 +98,7 @@ Admin sign-in is Firebase Authentication (Google or email link) plus a `staff/{e
 | `GET /api/client-space/[token]/charter` | `/client-space/[token]/*` |
 | `GET /api/reviews` | home page and `/reviews` (confirmed reviews, no email/token) |
 | `GET/POST/PUT/DELETE /api/reviews/manage/[token]` | `/reviews/manage` links (confirm, edit, delete) |
+| `GET /api/agent/availability`, `PATCH /api/agent/availability/[id]`, `POST /api/agent/availability/[id]/notes` | Assistant access with bearer tokens (list, set status, add comment). Off unless `AGENT_API_*_TOKEN` is set. See `docs/AGENT_API.md` |
 
 Never import `lib/firebaseAdmin.ts` from a `'use client'` file, and never add a browser read of `availability` or `reviews` to a public page: add or extend a route instead.
 
